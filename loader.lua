@@ -6,7 +6,7 @@
 local CONFIG = {
     Dir     = "lrm_dump",
     Title   = "Hermanos Hub",
-    Version = "v1.0",
+    Version = "v1.1",
     Repo    = "Donan123ooo/hermanos-loader",
     Presets = {
         { Name = "PVP",  Mode = "PVP",  Url = "https://api.luarmor.net/files/v4/loaders/c07baff8edfc24b30c9f2a74218199d1.lua" },
@@ -32,12 +32,24 @@ local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local LocalPlayer = Players.LocalPlayer
 
-local function parentGui()
-    local ok, h = pcall(function() return (gethui and gethui()) end)
-    if ok and h then return h end
-    local ok2, cg = pcall(function() return game:GetService("CoreGui") end)
-    if ok2 and cg then return cg end
-    return LocalPlayer:WaitForChild("PlayerGui")
+local function makeRoot()
+    local sg = Instance.new("ScreenGui")
+    sg.Name = "HermanosLoaderGui"
+    sg.ResetOnSpawn = false
+    sg.IgnoreGuiInset = true
+    sg.DisplayOrder = 2147483647
+    pcall(function() sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling end)
+    pcall(function()
+        local h = gethui and gethui() or nil
+        if h then sg.Parent = h end
+    end)
+    if not sg.Parent then
+        pcall(function() sg.Parent = game:GetService("CoreGui") end)
+    end
+    if not sg.Parent then
+        pcall(function() sg.Parent = LocalPlayer:WaitForChild("PlayerGui") end)
+    end
+    return sg
 end
 
 local function mk(class, props, children)
@@ -73,14 +85,14 @@ end
 
 -- ===== GUI =====
 local C = {
-    bg      = Color3.fromRGB(18, 20, 26),
-    panel   = Color3.fromRGB(26, 29, 38),
-    border  = Color3.fromRGB(48, 54, 70),
-    accent  = Color3.fromRGB(98, 110, 255),
-    accent2 = Color3.fromRGB(60, 200, 140),
-    text    = Color3.fromRGB(235, 238, 245),
-    dim     = Color3.fromRGB(140, 148, 165),
-    red     = Color3.fromRGB(235, 90, 90),
+    bg      = Color3.fromRGB(30, 34, 46),
+    panel   = Color3.fromRGB(44, 50, 68),
+    border  = Color3.fromRGB(80, 90, 120),
+    accent  = Color3.fromRGB(96, 118, 255),
+    accent2 = Color3.fromRGB(46, 204, 143),
+    text    = Color3.fromRGB(242, 245, 252),
+    dim     = Color3.fromRGB(172, 180, 198),
+    red     = Color3.fromRGB(240, 82, 82),
 }
 
 local main = mk("Frame", {
@@ -240,7 +252,7 @@ statusLbl.Parent = body
 
 local logFrame = mk("ScrollingFrame", {
     Size = UDim2.new(1, 0, 1, -232), Position = UDim2.new(0, 0, 0, 232),
-    BackgroundColor3 = Color3.fromRGB(12, 13, 17), BorderSizePixel = 0,
+    BackgroundColor3 = Color3.fromRGB(16, 18, 26), BorderSizePixel = 0,
     CanvasSize = UDim2.new(0, 0, 0, 0), ScrollBarThickness = 4,
     AutomaticCanvasSize = Enum.AutomaticSize.Y,
 }, {})
@@ -463,7 +475,7 @@ local function installHooks()
     end
     if type(syn) == "table" and type(syn.request) == "function" then
         local orig = syn.request
-        syn.request = function(opts)
+        local function synWrapper(opts)
             local url = tostring(opts and (opts.Url or opts.url) or "?")
             if state.dump then
                 log("HTTP", "syn.request", tostring(opts and opts.Method or "GET"), url)
@@ -480,6 +492,7 @@ local function installHooks()
             end
             return res
         end
+        pcall(function() syn.request = synWrapper end)
         log("WRAP", "syn.request")
     end
     log("hooks installed", CONFIG.Dir)
@@ -545,8 +558,12 @@ dumpBtn.MouseButton1Click:Connect(function()
     log("dump", state.dump and "ON" or "OFF")
 end)
 
-GENV.__HERMANOS_LOADER_GUI = main
-main.Parent = parentGui()
+local root = makeRoot()
+if not root.Parent then
+    warn("[hermanos-loader] cannot parent GUI (no gethui/CoreGui/PlayerGui)")
+end
+GENV.__HERMANOS_LOADER_GUI = root
+main.Parent = root
 
 log("ready", CONFIG.Repo)
 status("ready — nhập key rồi bấm LOAD")
